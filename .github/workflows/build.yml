@@ -1,4 +1,4 @@
-name: Build OpenWrt WR1300 v3 (MAC baked into DTS)
+name: Build OpenWrt WR1300 v3 (universal MAC from factory)
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - name: 2. 拉取 OpenWrt v24.10.2 源码
         run: git clone --depth 1 --branch v24.10.2 https://github.com/openwrt/openwrt.git openwrt
 
-      - name: 3. 写入改好的 DTS（写死 4 个 MAC）
+      - name: 3. 写入通用版 DTS（MAC 从 factory 读取，刷任何同布局机器各自正确）
         run: |
           cat > openwrt/target/linux/ramips/dts/mt7621_cudy_wr1300-v2v3.dtsi <<'DTSI_EOF'
           // SPDX-License-Identifier: GPL-2.0-or-later OR MIT
@@ -118,6 +118,22 @@ jobs:
           					eeprom_factory_8000: eeprom@8000 {
           						reg = <0x8000 0x4da8>;
           					};
+
+          					macaddr_factory_4: macaddr@4 {
+          						reg = <0x4 0x6>;
+          					};
+
+          					macaddr_factory_8004: macaddr@8004 {
+          						reg = <0x8004 0x6>;
+          					};
+
+          					macaddr_factory_e000: macaddr@e000 {
+          						reg = <0xe000 0x6>;
+          					};
+
+          					macaddr_factory_e006: macaddr@e006 {
+          						reg = <0xe006 0x6>;
+          					};
           				};
           			};
 
@@ -165,14 +181,16 @@ jobs:
           };
 
           &gmac0 {
-          	mac-address = [ b8 d2 41 64 91 dc ];
+          	nvmem-cells = <&macaddr_factory_e006>;
+          	nvmem-cell-names = "mac-address";
           };
 
           &gmac1 {
           	status = "okay";
           	label = "wan";
           	phy-handle = <&ethphy4>;
-          	mac-address = [ b8 d2 41 64 91 db ];
+          	nvmem-cells = <&macaddr_factory_e000>;
+          	nvmem-cell-names = "mac-address";
           };
 
           &ethphy4 {
@@ -225,9 +243,8 @@ jobs:
           	wifi@0,0 {
           		compatible = "mediatek,mt76";
           		reg = <0x0000 0 0 0 0>;
-          		nvmem-cells = <&eeprom_factory_0>;
-          		nvmem-cell-names = "eeprom";
-          		mac-address = [ b8 d2 41 64 91 da ];
+          		nvmem-cells = <&eeprom_factory_0>, <&macaddr_factory_4>;
+          		nvmem-cell-names = "eeprom", "mac-address";
           		ieee80211-freq-limit = <2400000 2500000>;
 
           		led {
@@ -241,16 +258,15 @@ jobs:
           	wifi@0,0 {
           		compatible = "mediatek,mt76";
           		reg = <0x0000 0 0 0 0>;
-          		nvmem-cells = <&eeprom_factory_8000>;
-          		nvmem-cell-names = "eeprom";
-          		mac-address = [ b8 d2 41 64 91 dd ];
+          		nvmem-cells = <&eeprom_factory_8000>, <&macaddr_factory_8004>;
+          		nvmem-cell-names = "eeprom", "mac-address";
           		ieee80211-freq-limit = <5000000 6000000>;
           	};
           };
           DTS_EOF
 
-          echo "=== 校验写死的 MAC ==="
-          grep -n "mac-address" \
+          echo "=== 校验 factory MAC cell 引用（应见 4 处 macaddr_factory / nvmem-cells）==="
+          grep -n "macaddr_factory\|nvmem-cells" \
             openwrt/target/linux/ramips/dts/mt7621_cudy_wr1300-v2v3.dtsi \
             openwrt/target/linux/ramips/dts/mt7621_cudy_wr1300-v3.dts
 
@@ -286,16 +302,16 @@ jobs:
         run: |
           echo "=== sysupgrade 固件 ==="
           ls -lh bin/targets/ramips/mt7621/*sysupgrade.bin
-          echo "=== DTB 内写死的 MAC（应看到 da/db/dc/dd）==="
+          echo "=== DTB 内 MAC cell 节点（应见 macaddr@4/8004/e000/e006）==="
           for f in bin/targets/ramips/mt7621/dts/*wr1300-v3*.dtb; do
             echo "--- $f"
-            dtc -I dtb -O dts "$f" 2>/dev/null | grep -i "mac-address" || true
+            dtc -I dtb -O dts "$f" 2>/dev/null | grep -iE "macaddr@(4|8004|e000|e006)" || true
           done
 
       - name: 9. 上传固件
         uses: actions/upload-artifact@v4
         with:
-          name: openwrt-wr1300-v3-fixed-mac
+          name: openwrt-wr1300-v3-factory-mac
           path: |
             openwrt/bin/targets/ramips/mt7621/*sysupgrade.bin
             openwrt/.config
