@@ -311,7 +311,7 @@ jobs:
       - name: 9. 上传固件
         uses: actions/upload-artifact@v4
         with:
-          name: openwrt-wr1300-v3-factory-mac
+          name: openwrt-LY5-v3-factory-mac
           path: |
             openwrt/bin/targets/ramips/mt7621/*sysupgrade.bin
             openwrt/.config
