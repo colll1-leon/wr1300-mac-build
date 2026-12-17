@@ -1,4 +1,4 @@
-name: Build OpenWrt WR1300 v3 (universal MAC from factory)
+name: Build OpenWrt WR1300 v4 (universal MAC from factory)
 
 on:
   workflow_dispatch:
